@@ -28,16 +28,33 @@ export const ListCategoriesResponseItem = zod.object({
 export const ListCategoriesResponse = zod.array(ListCategoriesResponseItem);
 
 /**
- * Browse all available daily wage jobs, optionally filtered by category or location
+ * Returns all cities the app supports for tagging jobs, with bilingual names and approximate coordinates for nearest-city detection.
+ * @summary List supported cities
+ */
+export const ListCitiesResponseItem = zod.object({
+  slug: zod.string().describe('Short identifier like \"mumbai\"'),
+  name_en: zod.string(),
+  name_hi: zod.string(),
+  latitude: zod.number(),
+  longitude: zod.number(),
+});
+export const ListCitiesResponse = zod.array(ListCitiesResponseItem);
+
+/**
+ * Browse daily wage jobs, optionally filtered by city, category, or location text
  * @summary List job postings
  */
 export const ListJobsQueryParams = zod.object({
+  city: zod.coerce
+    .string()
+    .optional()
+    .describe("Filter by city slug (see \/cities)"),
   category: zod.coerce.string().optional().describe("Filter by category slug"),
   location: zod.coerce
     .string()
     .optional()
     .describe(
-      "Filter jobs whose location contains this text (case-insensitive)",
+      "Filter jobs whose location\/area contains this text (case-insensitive)",
     ),
 });
 
@@ -49,7 +66,8 @@ export const ListJobsResponseItem = zod.object({
   description: zod.string().describe("A few sentences about the work"),
   category: zod.string().describe('Category slug (e.g. \"plumbing\")'),
   wage_per_day: zod.number().describe("Pay per day in rupees (₹)"),
-  location: zod.string().describe("City\/area\/locality where work is needed"),
+  city: zod.string().describe("City slug (see \/cities)"),
+  location: zod.string().describe("Specific area \/ locality within the city"),
   contact_name: zod.string().describe("Name of the person who posted the job"),
   contact_phone: zod.string().describe("Phone number to call (10 digits)"),
   workers_needed: zod.number().describe("How many workers are needed"),
@@ -80,6 +98,7 @@ export const CreateJobBody = zod.object({
   description: zod.string().min(1).max(createJobBodyDescriptionMax),
   category: zod.string(),
   wage_per_day: zod.number().min(1),
+  city: zod.string().describe("City slug from \/cities"),
   location: zod.string().min(1).max(createJobBodyLocationMax),
   contact_name: zod.string().min(1).max(createJobBodyContactNameMax),
   contact_phone: zod
@@ -107,7 +126,8 @@ export const GetJobResponse = zod.object({
   description: zod.string().describe("A few sentences about the work"),
   category: zod.string().describe('Category slug (e.g. \"plumbing\")'),
   wage_per_day: zod.number().describe("Pay per day in rupees (₹)"),
-  location: zod.string().describe("City\/area\/locality where work is needed"),
+  city: zod.string().describe("City slug (see \/cities)"),
+  location: zod.string().describe("Specific area \/ locality within the city"),
   contact_name: zod.string().describe("Name of the person who posted the job"),
   contact_phone: zod.string().describe("Phone number to call (10 digits)"),
   workers_needed: zod.number().describe("How many workers are needed"),
@@ -115,9 +135,13 @@ export const GetJobResponse = zod.object({
 });
 
 /**
- * Returns aggregated stats — total jobs, average daily wage, jobs per category, top locations, and most recent postings
+ * Returns aggregated stats — total jobs, average daily wage, jobs per category, top locations. Optionally scoped to a city.
  * @summary Dashboard summary of jobs
  */
+export const GetJobsSummaryQueryParams = zod.object({
+  city: zod.coerce.string().optional(),
+});
+
 export const GetJobsSummaryResponse = zod.object({
   total_jobs: zod.number(),
   average_wage_per_day: zod.number(),
@@ -137,9 +161,13 @@ export const GetJobsSummaryResponse = zod.object({
 });
 
 /**
- * Returns the most recent jobs posted (limit 8)
+ * Returns the most recent jobs posted (limit 8). Optionally scoped to a city.
  * @summary Recently posted jobs
  */
+export const GetRecentJobsQueryParams = zod.object({
+  city: zod.coerce.string().optional(),
+});
+
 export const GetRecentJobsResponseItem = zod.object({
   id: zod.string(),
   title: zod
@@ -148,7 +176,8 @@ export const GetRecentJobsResponseItem = zod.object({
   description: zod.string().describe("A few sentences about the work"),
   category: zod.string().describe('Category slug (e.g. \"plumbing\")'),
   wage_per_day: zod.number().describe("Pay per day in rupees (₹)"),
-  location: zod.string().describe("City\/area\/locality where work is needed"),
+  city: zod.string().describe("City slug (see \/cities)"),
+  location: zod.string().describe("Specific area \/ locality within the city"),
   contact_name: zod.string().describe("Name of the person who posted the job"),
   contact_phone: zod.string().describe("Phone number to call (10 digits)"),
   workers_needed: zod.number().describe("How many workers are needed"),

@@ -16,7 +16,9 @@ export interface Job {
   category: string;
   /** Pay per day in rupees (₹) */
   wage_per_day: number;
-  /** City/area/locality where work is needed */
+  /** City slug (see /cities) */
+  city: string;
+  /** Specific area / locality within the city */
   location: string;
   /** Name of the person who posted the job */
   contact_name: string;

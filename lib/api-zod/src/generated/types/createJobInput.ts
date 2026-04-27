@@ -20,6 +20,8 @@ export interface CreateJobInput {
   category: string;
   /** @minimum 1 */
   wage_per_day: number;
+  /** City slug from /cities */
+  city: string;
   /**
    * @minLength 1
    * @maxLength 200

@@ -18,7 +18,10 @@ import type {
 
 import type {
   Category,
+  City,
   CreateJobInput,
+  GetJobsSummaryParams,
+  GetRecentJobsParams,
   HealthStatus,
   Job,
   JobsSummary,
@@ -187,7 +190,81 @@ export function useListCategories<
 }
 
 /**
- * Browse all available daily wage jobs, optionally filtered by category or location
+ * Returns all cities the app supports for tagging jobs, with bilingual names and approximate coordinates for nearest-city detection.
+ * @summary List supported cities
+ */
+export const getListCitiesUrl = () => {
+  return `/api/cities`;
+};
+
+export const listCities = async (options?: RequestInit): Promise<City[]> => {
+  return customFetch<City[]>(getListCitiesUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListCitiesQueryKey = () => {
+  return [`/api/cities`] as const;
+};
+
+export const getListCitiesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listCities>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listCities>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListCitiesQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listCities>>> = ({
+    signal,
+  }) => listCities({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listCities>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListCitiesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listCities>>
+>;
+export type ListCitiesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List supported cities
+ */
+
+export function useListCities<
+  TData = Awaited<ReturnType<typeof listCities>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listCities>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListCitiesQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Browse daily wage jobs, optionally filtered by city, category, or location text
  * @summary List job postings
  */
 export const getListJobsUrl = (params?: ListJobsParams) => {
@@ -444,44 +521,60 @@ export function useGetJob<
 }
 
 /**
- * Returns aggregated stats — total jobs, average daily wage, jobs per category, top locations, and most recent postings
+ * Returns aggregated stats — total jobs, average daily wage, jobs per category, top locations. Optionally scoped to a city.
  * @summary Dashboard summary of jobs
  */
-export const getGetJobsSummaryUrl = () => {
-  return `/api/jobs/summary`;
+export const getGetJobsSummaryUrl = (params?: GetJobsSummaryParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/jobs/summary?${stringifiedParams}`
+    : `/api/jobs/summary`;
 };
 
 export const getJobsSummary = async (
+  params?: GetJobsSummaryParams,
   options?: RequestInit,
 ): Promise<JobsSummary> => {
-  return customFetch<JobsSummary>(getGetJobsSummaryUrl(), {
+  return customFetch<JobsSummary>(getGetJobsSummaryUrl(params), {
     ...options,
     method: "GET",
   });
 };
 
-export const getGetJobsSummaryQueryKey = () => {
-  return [`/api/jobs/summary`] as const;
+export const getGetJobsSummaryQueryKey = (params?: GetJobsSummaryParams) => {
+  return [`/api/jobs/summary`, ...(params ? [params] : [])] as const;
 };
 
 export const getGetJobsSummaryQueryOptions = <
   TData = Awaited<ReturnType<typeof getJobsSummary>>,
   TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof getJobsSummary>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}) => {
+>(
+  params?: GetJobsSummaryParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getJobsSummary>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
   const { query: queryOptions, request: requestOptions } = options ?? {};
 
-  const queryKey = queryOptions?.queryKey ?? getGetJobsSummaryQueryKey();
+  const queryKey = queryOptions?.queryKey ?? getGetJobsSummaryQueryKey(params);
 
   const queryFn: QueryFunction<Awaited<ReturnType<typeof getJobsSummary>>> = ({
     signal,
-  }) => getJobsSummary({ signal, ...requestOptions });
+  }) => getJobsSummary(params, { signal, ...requestOptions });
 
   return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
     Awaited<ReturnType<typeof getJobsSummary>>,
@@ -502,15 +595,18 @@ export type GetJobsSummaryQueryError = ErrorType<unknown>;
 export function useGetJobsSummary<
   TData = Awaited<ReturnType<typeof getJobsSummary>>,
   TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof getJobsSummary>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-  const queryOptions = getGetJobsSummaryQueryOptions(options);
+>(
+  params?: GetJobsSummaryParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getJobsSummary>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetJobsSummaryQueryOptions(params, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;
@@ -520,42 +616,60 @@ export function useGetJobsSummary<
 }
 
 /**
- * Returns the most recent jobs posted (limit 8)
+ * Returns the most recent jobs posted (limit 8). Optionally scoped to a city.
  * @summary Recently posted jobs
  */
-export const getGetRecentJobsUrl = () => {
-  return `/api/jobs/recent`;
+export const getGetRecentJobsUrl = (params?: GetRecentJobsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/jobs/recent?${stringifiedParams}`
+    : `/api/jobs/recent`;
 };
 
-export const getRecentJobs = async (options?: RequestInit): Promise<Job[]> => {
-  return customFetch<Job[]>(getGetRecentJobsUrl(), {
+export const getRecentJobs = async (
+  params?: GetRecentJobsParams,
+  options?: RequestInit,
+): Promise<Job[]> => {
+  return customFetch<Job[]>(getGetRecentJobsUrl(params), {
     ...options,
     method: "GET",
   });
 };
 
-export const getGetRecentJobsQueryKey = () => {
-  return [`/api/jobs/recent`] as const;
+export const getGetRecentJobsQueryKey = (params?: GetRecentJobsParams) => {
+  return [`/api/jobs/recent`, ...(params ? [params] : [])] as const;
 };
 
 export const getGetRecentJobsQueryOptions = <
   TData = Awaited<ReturnType<typeof getRecentJobs>>,
   TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof getRecentJobs>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}) => {
+>(
+  params?: GetRecentJobsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getRecentJobs>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
   const { query: queryOptions, request: requestOptions } = options ?? {};
 
-  const queryKey = queryOptions?.queryKey ?? getGetRecentJobsQueryKey();
+  const queryKey = queryOptions?.queryKey ?? getGetRecentJobsQueryKey(params);
 
   const queryFn: QueryFunction<Awaited<ReturnType<typeof getRecentJobs>>> = ({
     signal,
-  }) => getRecentJobs({ signal, ...requestOptions });
+  }) => getRecentJobs(params, { signal, ...requestOptions });
 
   return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
     Awaited<ReturnType<typeof getRecentJobs>>,
@@ -576,15 +690,18 @@ export type GetRecentJobsQueryError = ErrorType<unknown>;
 export function useGetRecentJobs<
   TData = Awaited<ReturnType<typeof getRecentJobs>>,
   TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof getRecentJobs>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-  const queryOptions = getGetRecentJobsQueryOptions(options);
+>(
+  params?: GetRecentJobsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getRecentJobs>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetRecentJobsQueryOptions(params, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

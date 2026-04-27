@@ -8,7 +8,10 @@
 
 export * from "./category";
 export * from "./categoryCount";
+export * from "./city";
 export * from "./createJobInput";
+export * from "./getJobsSummaryParams";
+export * from "./getRecentJobsParams";
 export * from "./healthStatus";
 export * from "./job";
 export * from "./jobsSummary";

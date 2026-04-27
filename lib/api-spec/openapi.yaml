@@ -14,6 +14,8 @@ tags:
     description: Job postings
   - name: categories
     description: Work categories
+  - name: cities
+    description: Cities
 paths:
   /healthz:
     get:
@@ -45,13 +47,35 @@ paths:
                 items:
                   $ref: "#/components/schemas/Category"
 
+  /cities:
+    get:
+      operationId: listCities
+      tags: [cities]
+      summary: List supported cities
+      description: Returns all cities the app supports for tagging jobs, with bilingual names and approximate coordinates for nearest-city detection.
+      responses:
+        "200":
+          description: List of cities
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/City"
+
   /jobs:
     get:
       operationId: listJobs
       tags: [jobs]
       summary: List job postings
-      description: Browse all available daily wage jobs, optionally filtered by category or location
+      description: Browse daily wage jobs, optionally filtered by city, category, or location text
       parameters:
+        - name: city
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Filter by city slug (see /cities)
         - name: category
           in: query
           required: false
@@ -63,7 +87,7 @@ paths:
           required: false
           schema:
             type: string
-          description: Filter jobs whose location contains this text (case-insensitive)
+          description: Filter jobs whose location/area contains this text (case-insensitive)
       responses:
         "200":
           description: List of jobs
@@ -118,7 +142,13 @@ paths:
       operationId: getJobsSummary
       tags: [jobs]
       summary: Dashboard summary of jobs
-      description: Returns aggregated stats — total jobs, average daily wage, jobs per category, top locations, and most recent postings
+      description: Returns aggregated stats — total jobs, average daily wage, jobs per category, top locations. Optionally scoped to a city.
+      parameters:
+        - name: city
+          in: query
+          required: false
+          schema:
+            type: string
       responses:
         "200":
           description: Summary stats
@@ -132,7 +162,13 @@ paths:
       operationId: getRecentJobs
       tags: [jobs]
       summary: Recently posted jobs
-      description: Returns the most recent jobs posted (limit 8)
+      description: Returns the most recent jobs posted (limit 8). Optionally scoped to a city.
+      parameters:
+        - name: city
+          in: query
+          required: false
+          schema:
+            type: string
       responses:
         "200":
           description: Recent jobs
@@ -174,6 +210,27 @@ components:
         - name_hi
         - icon
 
+    City:
+      type: object
+      properties:
+        slug:
+          type: string
+          description: Short identifier like "mumbai"
+        name_en:
+          type: string
+        name_hi:
+          type: string
+        latitude:
+          type: number
+        longitude:
+          type: number
+      required:
+        - slug
+        - name_en
+        - name_hi
+        - latitude
+        - longitude
+
     Job:
       type: object
       properties:
@@ -191,9 +248,12 @@ components:
         wage_per_day:
           type: integer
           description: Pay per day in rupees (₹)
+        city:
+          type: string
+          description: City slug (see /cities)
         location:
           type: string
-          description: City/area/locality where work is needed
+          description: Specific area / locality within the city
         contact_name:
           type: string
           description: Name of the person who posted the job
@@ -212,6 +272,7 @@ components:
         - description
         - category
         - wage_per_day
+        - city
         - location
         - contact_name
         - contact_phone
@@ -234,6 +295,9 @@ components:
         wage_per_day:
           type: integer
           minimum: 1
+        city:
+          type: string
+          description: City slug from /cities
         location:
           type: string
           minLength: 1
@@ -255,6 +319,7 @@ components:
         - description
         - category
         - wage_per_day
+        - city
         - location
         - contact_name
         - contact_phone

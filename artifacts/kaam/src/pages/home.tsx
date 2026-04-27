@@ -1,28 +1,39 @@
 import React from 'react';
 import { Link } from 'wouter';
-import { 
-  useGetJobsSummary, 
-  useListCategories, 
-  useGetRecentJobs 
+import {
+  useGetJobsSummary,
+  useListCategories,
+  useGetRecentJobs
 } from '@workspace/api-client-react';
 import { DynamicIcon } from '@/components/icons';
 import { JobCard } from '@/components/job-card';
+import { CityChip } from '@/components/city-picker';
+import { useCity, useCurrentCity } from '@/lib/city-context';
 import { Briefcase, PlusCircle, TrendingUp, Users, Wallet } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 
 export default function Home() {
-  const { data: summary, isLoading: isSummaryLoading } = useGetJobsSummary();
+  const { openPicker } = useCity();
+  const { city } = useCurrentCity();
+  const cityParam = city ? { city: city.slug } : undefined;
+
+  const { data: summary, isLoading: isSummaryLoading } = useGetJobsSummary(cityParam);
   const { data: categories, isLoading: isCategoriesLoading } = useListCategories();
-  const { data: recentJobs, isLoading: isRecentJobsLoading } = useGetRecentJobs();
+  const { data: recentJobs, isLoading: isRecentJobsLoading } = useGetRecentJobs(cityParam);
 
   return (
-    <div className="p-4 space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+    <div className="p-4 space-y-7 animate-in fade-in slide-in-from-bottom-4 duration-500">
       {/* Header */}
       <header className="text-center pt-6 pb-2">
         <h1 className="text-5xl font-serif font-extrabold text-primary drop-shadow-sm">Kaam</h1>
         <h2 className="text-4xl font-serif font-bold text-secondary mt-1">काम</h2>
         <p className="text-muted-foreground font-semibold mt-2 text-lg">Your Daily Work Noticeboard</p>
       </header>
+
+      {/* City Chip */}
+      <div className="flex justify-center">
+        <CityChip onClick={openPicker} />
+      </div>
 
       {/* Main Actions */}
       <div className="grid grid-cols-2 gap-4">
@@ -101,14 +112,16 @@ export default function Home() {
       <section>
         <div className="flex justify-between items-end mb-4">
           <h3 className="text-xl font-bold flex flex-col">
-            <span>Recent Work</span>
-            <span className="font-serif text-primary text-lg leading-tight">नया काम</span>
+            <span>Recent Work {city ? `in ${city.name_en}` : ''}</span>
+            <span className="font-serif text-primary text-lg leading-tight">
+              नया काम {city ? city.name_hi + ' में' : ''}
+            </span>
           </h3>
           <Link href="/jobs" className="text-sm font-bold text-accent bg-accent/10 px-3 py-1.5 rounded-full">
             See all / सब देखें
           </Link>
         </div>
-        
+
         <div className="space-y-4">
           {isRecentJobsLoading ? (
             Array.from({ length: 3 }).map((_, i) => (
@@ -118,9 +131,9 @@ export default function Home() {
             recentJobs.map(job => {
               const cat = categories?.find(c => c.slug === job.category);
               return (
-                <JobCard 
-                  key={job.id} 
-                  job={job} 
+                <JobCard
+                  key={job.id}
+                  job={job}
                   categoryIcon={cat?.icon}
                   categoryNameHi={cat?.name_hi}
                   categoryNameEn={cat?.name_en}
@@ -129,7 +142,20 @@ export default function Home() {
             })
           ) : (
             <div className="text-center p-8 bg-card rounded-2xl border-dashed border-2 border-border">
-              <p className="text-muted-foreground font-medium">No recent jobs found. Be the first to post!</p>
+              <p className="text-muted-foreground font-medium">
+                No recent jobs {city ? `in ${city.name_en}` : ''} yet.
+              </p>
+              <p className="text-muted-foreground text-sm font-serif mt-1">
+                {city ? `${city.name_hi} में अभी कोई काम नहीं।` : 'अभी कोई काम नहीं।'}
+              </p>
+              {city && (
+                <button
+                  onClick={openPicker}
+                  className="mt-3 text-primary font-bold text-sm underline"
+                >
+                  Try a different city / दूसरा शहर देखें
+                </button>
+              )}
             </div>
           )}
         </div>

@@ -1,8 +1,8 @@
 import React from 'react';
 import { useRoute, Link } from 'wouter';
-import { useGetJob, getGetJobQueryKey, useListCategories } from '@workspace/api-client-react';
+import { useGetJob, getGetJobQueryKey, useListCategories, useListCities } from '@workspace/api-client-react';
 import { DynamicIcon } from '@/components/icons';
-import { MapPin, Users, Clock, Phone, ArrowLeft, User } from 'lucide-react';
+import { MapPin, Users, Clock, Phone, ArrowLeft, User, Building2 } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 
 export default function JobDetail() {
@@ -14,6 +14,7 @@ export default function JobDetail() {
   });
   
   const { data: categories } = useListCategories();
+  const { data: cities } = useListCities();
 
   if (isLoading) {
     return (
@@ -46,6 +47,7 @@ export default function JobDetail() {
   }
 
   const category = categories?.find(c => c.slug === job.category);
+  const city = cities?.find(c => c.slug === job.city);
 
   return (
     <div className="bg-background min-h-screen pb-safe">
@@ -84,10 +86,22 @@ export default function JobDetail() {
 
         {/* Details Grid */}
         <div className="grid grid-cols-2 gap-4 mb-8">
+          {city && (
+            <div className="bg-card border border-card-border p-4 rounded-2xl flex flex-col gap-2 col-span-2">
+              <div className="text-muted-foreground flex items-center gap-1.5">
+                <Building2 size={18} />
+                <span className="text-xs font-bold uppercase tracking-wider">City / शहर</span>
+              </div>
+              <div className="font-bold text-foreground text-lg">
+                <span className="font-serif">{city.name_hi}</span>{" "}
+                <span className="text-muted-foreground text-sm">({city.name_en})</span>
+              </div>
+            </div>
+          )}
           <div className="bg-card border border-card-border p-4 rounded-2xl flex flex-col gap-2">
             <div className="text-muted-foreground flex items-center gap-1.5">
               <MapPin size={18} />
-              <span className="text-xs font-bold uppercase tracking-wider">Location / जगह</span>
+              <span className="text-xs font-bold uppercase tracking-wider">Area / इलाका</span>
             </div>
             <div className="font-bold text-foreground">{job.location}</div>
           </div>

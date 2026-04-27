@@ -6,6 +6,7 @@ export const jobsTable = pgTable("jobs", {
   description: text("description").notNull(),
   category: text("category").notNull(),
   wagePerDay: integer("wage_per_day").notNull(),
+  city: text("city").notNull().default("other"),
   location: text("location").notNull(),
   contactName: text("contact_name").notNull(),
   contactPhone: text("contact_phone").notNull(),

@@ -1,16 +1,19 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { db, jobsTable } from "@workspace/db";
-import { and, desc, eq, ilike, sql } from "drizzle-orm";
+import { and, desc, eq, ilike } from "drizzle-orm";
 import {
   ListJobsQueryParams,
   ListJobsResponse,
   CreateJobBody,
   GetJobParams,
   GetJobResponse,
+  GetJobsSummaryQueryParams,
   GetJobsSummaryResponse,
+  GetRecentJobsQueryParams,
   GetRecentJobsResponse,
 } from "@workspace/api-zod";
 import { CATEGORY_SLUGS } from "../lib/categories";
+import { CITY_SLUGS } from "../lib/cities";
 
 const router: IRouter = Router();
 
@@ -21,6 +24,7 @@ function rowToJob(row: typeof jobsTable.$inferSelect) {
     description: row.description,
     category: row.category,
     wage_per_day: row.wagePerDay,
+    city: row.city,
     location: row.location,
     contact_name: row.contactName,
     contact_phone: row.contactPhone,
@@ -31,8 +35,23 @@ function rowToJob(row: typeof jobsTable.$inferSelect) {
 
 // Most-specific routes BEFORE :id
 
-router.get("/jobs/summary", async (_req, res) => {
-  const rows = await db.select().from(jobsTable);
+router.get("/jobs/summary", async (req, res) => {
+  const parsed = GetJobsSummaryQueryParams.safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Invalid query parameters" });
+    return;
+  }
+  const { city } = parsed.data;
+
+  const conditions = [];
+  if (city && CITY_SLUGS.has(city)) {
+    conditions.push(eq(jobsTable.city, city));
+  }
+  const rows = await db
+    .select()
+    .from(jobsTable)
+    .where(conditions.length > 0 ? and(...conditions) : undefined);
+
   const total_jobs = rows.length;
   const average_wage_per_day =
     total_jobs === 0
@@ -68,10 +87,22 @@ router.get("/jobs/summary", async (_req, res) => {
   res.json(data);
 });
 
-router.get("/jobs/recent", async (_req, res) => {
+router.get("/jobs/recent", async (req, res) => {
+  const parsed = GetRecentJobsQueryParams.safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Invalid query parameters" });
+    return;
+  }
+  const { city } = parsed.data;
+  const conditions = [];
+  if (city && CITY_SLUGS.has(city)) {
+    conditions.push(eq(jobsTable.city, city));
+  }
+
   const rows = await db
     .select()
     .from(jobsTable)
+    .where(conditions.length > 0 ? and(...conditions) : undefined)
     .orderBy(desc(jobsTable.postedAt))
     .limit(8);
   const data = GetRecentJobsResponse.parse(rows.map(rowToJob));
@@ -84,9 +115,12 @@ router.get("/jobs", async (req: Request, res: Response) => {
     res.status(400).json({ error: "Invalid query parameters" });
     return;
   }
-  const { category, location } = parsed.data;
+  const { category, location, city } = parsed.data;
 
   const conditions = [];
+  if (city && CITY_SLUGS.has(city)) {
+    conditions.push(eq(jobsTable.city, city));
+  }
   if (category && CATEGORY_SLUGS.has(category)) {
     conditions.push(eq(jobsTable.category, category));
   }
@@ -115,6 +149,10 @@ router.post("/jobs", async (req: Request, res: Response) => {
     res.status(400).json({ error: "Unknown category" });
     return;
   }
+  if (!CITY_SLUGS.has(body.city)) {
+    res.status(400).json({ error: "Unknown city" });
+    return;
+  }
 
   const [row] = await db
     .insert(jobsTable)
@@ -123,6 +161,7 @@ router.post("/jobs", async (req: Request, res: Response) => {
       description: body.description,
       category: body.category,
       wagePerDay: body.wage_per_day,
+      city: body.city,
       location: body.location,
       contactName: body.contact_name,
       contactPhone: body.contact_phone,
@@ -147,7 +186,6 @@ router.get("/jobs/:id", async (req: Request, res: Response) => {
   }
   const { id } = parsed.data;
 
-  // Validate UUID format to avoid Postgres errors on garbage input
   const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   if (!uuidRegex.test(id)) {
     res.status(404).json({ error: "Not found" });
@@ -168,8 +206,5 @@ router.get("/jobs/:id", async (req: Request, res: Response) => {
   const data = GetJobResponse.parse(rowToJob(row));
   res.json(data);
 });
-
-// Suppress unused import warning for sql helper (kept for future aggregations)
-void sql;
 
 export default router;

@@ -8,11 +8,15 @@
 
 export type ListJobsParams = {
   /**
+   * Filter by city slug (see /cities)
+   */
+  city?: string;
+  /**
    * Filter by category slug
    */
   category?: string;
   /**
-   * Filter jobs whose location contains this text (case-insensitive)
+   * Filter jobs whose location/area contains this text (case-insensitive)
    */
   location?: string;
 };

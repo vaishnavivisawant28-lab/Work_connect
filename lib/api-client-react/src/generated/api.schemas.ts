@@ -20,6 +20,15 @@ export interface Category {
   icon: string;
 }
 
+export interface City {
+  /** Short identifier like "mumbai" */
+  slug: string;
+  name_en: string;
+  name_hi: string;
+  latitude: number;
+  longitude: number;
+}
+
 export interface Job {
   id: string;
   /** Short title for the work, e.g. "Need plumber for tap repair" */
@@ -30,7 +39,9 @@ export interface Job {
   category: string;
   /** Pay per day in rupees (₹) */
   wage_per_day: number;
-  /** City/area/locality where work is needed */
+  /** City slug (see /cities) */
+  city: string;
+  /** Specific area / locality within the city */
   location: string;
   /** Name of the person who posted the job */
   contact_name: string;
@@ -55,6 +66,8 @@ export interface CreateJobInput {
   category: string;
   /** @minimum 1 */
   wage_per_day: number;
+  /** City slug from /cities */
+  city: string;
   /**
    * @minLength 1
    * @maxLength 200
@@ -94,11 +107,23 @@ export interface JobsSummary {
 
 export type ListJobsParams = {
   /**
+   * Filter by city slug (see /cities)
+   */
+  city?: string;
+  /**
    * Filter by category slug
    */
   category?: string;
   /**
-   * Filter jobs whose location contains this text (case-insensitive)
+   * Filter jobs whose location/area contains this text (case-insensitive)
    */
   location?: string;
+};
+
+export type GetJobsSummaryParams = {
+  city?: string;
+};
+
+export type GetRecentJobsParams = {
+  city?: string;
 };

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Job } from '@workspace/api-client-react/src/generated/api.schemas';
+import type { Job } from '@workspace/api-client-react';
 import { DynamicIcon } from './icons';
 import { MapPin, Users, Clock, Phone } from 'lucide-react';
 import { Link } from 'wouter';
@@ -58,6 +58,13 @@ export function JobCard({ job, categoryIcon = 'MoreHorizontal', categoryNameHi =
             <MapPin size={18} className="text-muted-foreground shrink-0" />
             <span className="font-medium truncate">{job.location}</span>
           </div>
+          {job.city && job.city !== 'other' && (
+            <div className="flex items-center gap-2 text-muted-foreground text-xs">
+              <span className="bg-muted px-2 py-0.5 rounded-full font-bold uppercase tracking-wide">
+                {job.city}
+              </span>
+            </div>
+          )}
           <div className="flex items-center gap-2 text-muted-foreground">
             <Clock size={16} className="shrink-0" />
             <span className="text-xs font-medium">{timeAgo(job.posted_at)}</span>
