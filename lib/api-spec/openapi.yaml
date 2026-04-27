@@ -3,13 +3,17 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Kaam — Daily Wage Work Finder API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: jobs
+    description: Job postings
+  - name: categories
+    description: Work categories
 paths:
   /healthz:
     get:
@@ -24,6 +28,121 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /categories:
+    get:
+      operationId: listCategories
+      tags: [categories]
+      summary: List all work categories
+      description: Returns all available work categories with icons
+      responses:
+        "200":
+          description: List of categories
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Category"
+
+  /jobs:
+    get:
+      operationId: listJobs
+      tags: [jobs]
+      summary: List job postings
+      description: Browse all available daily wage jobs, optionally filtered by category or location
+      parameters:
+        - name: category
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Filter by category slug
+        - name: location
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Filter jobs whose location contains this text (case-insensitive)
+      responses:
+        "200":
+          description: List of jobs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Job"
+    post:
+      operationId: createJob
+      tags: [jobs]
+      summary: Post a new job
+      description: Anyone can post a daily wage job opening
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateJobInput"
+      responses:
+        "201":
+          description: Job created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+
+  /jobs/{id}:
+    get:
+      operationId: getJob
+      tags: [jobs]
+      summary: Get a single job by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The job
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "404":
+          description: Not found
+
+  /jobs/summary:
+    get:
+      operationId: getJobsSummary
+      tags: [jobs]
+      summary: Dashboard summary of jobs
+      description: Returns aggregated stats — total jobs, average daily wage, jobs per category, top locations, and most recent postings
+      responses:
+        "200":
+          description: Summary stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobsSummary"
+
+  /jobs/recent:
+    get:
+      operationId: getRecentJobs
+      tags: [jobs]
+      summary: Recently posted jobs
+      description: Returns the most recent jobs posted (limit 8)
+      responses:
+        "200":
+          description: Recent jobs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Job"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +153,154 @@ components:
       required:
         - status
 
+    Category:
+      type: object
+      properties:
+        slug:
+          type: string
+          description: Short identifier like "plumbing"
+        name_en:
+          type: string
+          description: English name
+        name_hi:
+          type: string
+          description: Hindi name (Devanagari)
+        icon:
+          type: string
+          description: Lucide icon name to display
+      required:
+        - slug
+        - name_en
+        - name_hi
+        - icon
+
+    Job:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+          description: Short title for the work, e.g. "Need plumber for tap repair"
+        description:
+          type: string
+          description: A few sentences about the work
+        category:
+          type: string
+          description: Category slug (e.g. "plumbing")
+        wage_per_day:
+          type: integer
+          description: Pay per day in rupees (₹)
+        location:
+          type: string
+          description: City/area/locality where work is needed
+        contact_name:
+          type: string
+          description: Name of the person who posted the job
+        contact_phone:
+          type: string
+          description: Phone number to call (10 digits)
+        workers_needed:
+          type: integer
+          description: How many workers are needed
+        posted_at:
+          type: string
+          format: date-time
+      required:
+        - id
+        - title
+        - description
+        - category
+        - wage_per_day
+        - location
+        - contact_name
+        - contact_phone
+        - workers_needed
+        - posted_at
+
+    CreateJobInput:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 3
+          maxLength: 120
+        description:
+          type: string
+          minLength: 1
+          maxLength: 1000
+        category:
+          type: string
+        wage_per_day:
+          type: integer
+          minimum: 1
+        location:
+          type: string
+          minLength: 1
+          maxLength: 200
+        contact_name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        contact_phone:
+          type: string
+          minLength: 6
+          maxLength: 20
+        workers_needed:
+          type: integer
+          minimum: 1
+          default: 1
+      required:
+        - title
+        - description
+        - category
+        - wage_per_day
+        - location
+        - contact_name
+        - contact_phone
+
+    CategoryCount:
+      type: object
+      properties:
+        category:
+          type: string
+        count:
+          type: integer
+      required:
+        - category
+        - count
+
+    LocationCount:
+      type: object
+      properties:
+        location:
+          type: string
+        count:
+          type: integer
+      required:
+        - location
+        - count
+
+    JobsSummary:
+      type: object
+      properties:
+        total_jobs:
+          type: integer
+        average_wage_per_day:
+          type: integer
+        total_workers_needed:
+          type: integer
+        jobs_by_category:
+          type: array
+          items:
+            $ref: "#/components/schemas/CategoryCount"
+        top_locations:
+          type: array
+          items:
+            $ref: "#/components/schemas/LocationCount"
+      required:
+        - total_jobs
+        - average_wage_per_day
+        - total_workers_needed
+        - jobs_by_category
+        - top_locations

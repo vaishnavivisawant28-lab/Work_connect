@@ -1,0 +1,175 @@
+import { Router, type IRouter, type Request, type Response } from "express";
+import { db, jobsTable } from "@workspace/db";
+import { and, desc, eq, ilike, sql } from "drizzle-orm";
+import {
+  ListJobsQueryParams,
+  ListJobsResponse,
+  CreateJobBody,
+  GetJobParams,
+  GetJobResponse,
+  GetJobsSummaryResponse,
+  GetRecentJobsResponse,
+} from "@workspace/api-zod";
+import { CATEGORY_SLUGS } from "../lib/categories";
+
+const router: IRouter = Router();
+
+function rowToJob(row: typeof jobsTable.$inferSelect) {
+  return {
+    id: row.id,
+    title: row.title,
+    description: row.description,
+    category: row.category,
+    wage_per_day: row.wagePerDay,
+    location: row.location,
+    contact_name: row.contactName,
+    contact_phone: row.contactPhone,
+    workers_needed: row.workersNeeded,
+    posted_at: row.postedAt.toISOString(),
+  };
+}
+
+// Most-specific routes BEFORE :id
+
+router.get("/jobs/summary", async (_req, res) => {
+  const rows = await db.select().from(jobsTable);
+  const total_jobs = rows.length;
+  const average_wage_per_day =
+    total_jobs === 0
+      ? 0
+      : Math.round(rows.reduce((s, r) => s + r.wagePerDay, 0) / total_jobs);
+  const total_workers_needed = rows.reduce((s, r) => s + r.workersNeeded, 0);
+
+  const byCategory = new Map<string, number>();
+  for (const r of rows) {
+    byCategory.set(r.category, (byCategory.get(r.category) ?? 0) + 1);
+  }
+  const jobs_by_category = Array.from(byCategory.entries())
+    .map(([category, count]) => ({ category, count }))
+    .sort((a, b) => b.count - a.count);
+
+  const byLocation = new Map<string, number>();
+  for (const r of rows) {
+    const key = r.location.trim();
+    byLocation.set(key, (byLocation.get(key) ?? 0) + 1);
+  }
+  const top_locations = Array.from(byLocation.entries())
+    .map(([location, count]) => ({ location, count }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 5);
+
+  const data = GetJobsSummaryResponse.parse({
+    total_jobs,
+    average_wage_per_day,
+    total_workers_needed,
+    jobs_by_category,
+    top_locations,
+  });
+  res.json(data);
+});
+
+router.get("/jobs/recent", async (_req, res) => {
+  const rows = await db
+    .select()
+    .from(jobsTable)
+    .orderBy(desc(jobsTable.postedAt))
+    .limit(8);
+  const data = GetRecentJobsResponse.parse(rows.map(rowToJob));
+  res.json(data);
+});
+
+router.get("/jobs", async (req: Request, res: Response) => {
+  const parsed = ListJobsQueryParams.safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Invalid query parameters" });
+    return;
+  }
+  const { category, location } = parsed.data;
+
+  const conditions = [];
+  if (category && CATEGORY_SLUGS.has(category)) {
+    conditions.push(eq(jobsTable.category, category));
+  }
+  if (location && location.trim().length > 0) {
+    conditions.push(ilike(jobsTable.location, `%${location.trim()}%`));
+  }
+
+  const rows = await db
+    .select()
+    .from(jobsTable)
+    .where(conditions.length > 0 ? and(...conditions) : undefined)
+    .orderBy(desc(jobsTable.postedAt));
+
+  const data = ListJobsResponse.parse(rows.map(rowToJob));
+  res.json(data);
+});
+
+router.post("/jobs", async (req: Request, res: Response) => {
+  const parsed = CreateJobBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Invalid input", details: parsed.error.issues });
+    return;
+  }
+  const body = parsed.data;
+  if (!CATEGORY_SLUGS.has(body.category)) {
+    res.status(400).json({ error: "Unknown category" });
+    return;
+  }
+
+  const [row] = await db
+    .insert(jobsTable)
+    .values({
+      title: body.title,
+      description: body.description,
+      category: body.category,
+      wagePerDay: body.wage_per_day,
+      location: body.location,
+      contactName: body.contact_name,
+      contactPhone: body.contact_phone,
+      workersNeeded: body.workers_needed ?? 1,
+    })
+    .returning();
+
+  if (!row) {
+    res.status(500).json({ error: "Failed to create job" });
+    return;
+  }
+
+  const data = GetJobResponse.parse(rowToJob(row));
+  res.status(201).json(data);
+});
+
+router.get("/jobs/:id", async (req: Request, res: Response) => {
+  const parsed = GetJobParams.safeParse(req.params);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+  const { id } = parsed.data;
+
+  // Validate UUID format to avoid Postgres errors on garbage input
+  const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (!uuidRegex.test(id)) {
+    res.status(404).json({ error: "Not found" });
+    return;
+  }
+
+  const [row] = await db
+    .select()
+    .from(jobsTable)
+    .where(eq(jobsTable.id, id))
+    .limit(1);
+
+  if (!row) {
+    res.status(404).json({ error: "Not found" });
+    return;
+  }
+
+  const data = GetJobResponse.parse(rowToJob(row));
+  res.json(data);
+});
+
+// Suppress unused import warning for sql helper (kept for future aggregations)
+void sql;
+
+export default router;

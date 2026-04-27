@@ -1,0 +1,17 @@
+import { pgTable, text, integer, timestamp, uuid } from "drizzle-orm/pg-core";
+
+export const jobsTable = pgTable("jobs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  category: text("category").notNull(),
+  wagePerDay: integer("wage_per_day").notNull(),
+  location: text("location").notNull(),
+  contactName: text("contact_name").notNull(),
+  contactPhone: text("contact_phone").notNull(),
+  workersNeeded: integer("workers_needed").notNull().default(1),
+  postedAt: timestamp("posted_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export type Job = typeof jobsTable.$inferSelect;
+export type InsertJob = typeof jobsTable.$inferInsert;
