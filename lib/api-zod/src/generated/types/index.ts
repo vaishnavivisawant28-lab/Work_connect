@@ -6,6 +6,8 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from "./apiError";
+export * from "./apiErrorDetailsItem";
 export * from "./category";
 export * from "./categoryCount";
 export * from "./city";
@@ -17,3 +19,7 @@ export * from "./job";
 export * from "./jobsSummary";
 export * from "./listJobsParams";
 export * from "./locationCount";
+export * from "./otpSendInput";
+export * from "./otpSendResult";
+export * from "./otpVerifyInput";
+export * from "./otpVerifyResult";

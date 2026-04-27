@@ -8,23 +8,18 @@
 
 export interface Job {
   id: string;
-  /** Short title for the work, e.g. "Need plumber for tap repair" */
   title: string;
-  /** A few sentences about the work */
   description: string;
-  /** Category slug (e.g. "plumbing") */
   category: string;
-  /** Pay per day in rupees (₹) */
   wage_per_day: number;
-  /** City slug (see /cities) */
   city: string;
-  /** Specific area / locality within the city */
   location: string;
-  /** Name of the person who posted the job */
   contact_name: string;
-  /** Phone number to call (10 digits) */
   contact_phone: string;
-  /** How many workers are needed */
   workers_needed: number;
   posted_at: Date;
+  /** Whether the contact phone has been verified via OTP */
+  phone_verified: boolean;
+  /** Last 4 digits of the poster's Aadhaar (for trust display); empty string if not provided */
+  aadhaar_last4: string;
 }

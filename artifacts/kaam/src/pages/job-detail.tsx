@@ -2,7 +2,7 @@ import React from 'react';
 import { useRoute, Link } from 'wouter';
 import { useGetJob, getGetJobQueryKey, useListCategories, useListCities } from '@workspace/api-client-react';
 import { DynamicIcon } from '@/components/icons';
-import { MapPin, Users, Clock, Phone, ArrowLeft, User, Building2 } from 'lucide-react';
+import { MapPin, Users, Clock, Phone, MessageSquare, ArrowLeft, User, Building2, ShieldCheck } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 
 export default function JobDetail() {
@@ -75,7 +75,7 @@ export default function JobDetail() {
         </div>
 
         {/* Wage Card */}
-        <div className="bg-primary/10 border border-primary/20 rounded-3xl p-6 flex flex-col items-center justify-center mb-8 shadow-inner text-primary">
+        <div className="bg-primary/10 border border-primary/20 rounded-3xl p-6 flex flex-col items-center justify-center mb-6 shadow-inner text-primary">
           <div className="text-6xl font-serif font-black mb-1">₹{job.wage_per_day}</div>
           <div className="flex items-center gap-2 text-lg font-bold">
             <span>per day</span>
@@ -83,6 +83,32 @@ export default function JobDetail() {
             <span className="font-serif">रोज़ का</span>
           </div>
         </div>
+
+        {/* Trust Panel */}
+        {(job.phone_verified || job.aadhaar_last4) && (
+          <div className="bg-[#16a34a]/5 border-2 border-[#16a34a]/30 rounded-2xl p-4 mb-6">
+            <div className="flex items-center gap-2 mb-2 text-[#15803d]">
+              <ShieldCheck size={20} />
+              <span className="font-black text-sm uppercase tracking-wide">Verified Poster</span>
+              <span className="text-muted-foreground">|</span>
+              <span className="font-serif font-bold">पक्का पोस्टर</span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {job.phone_verified && (
+                <span className="inline-flex items-center gap-1.5 bg-card border border-[#16a34a]/30 px-3 py-1.5 rounded-full text-sm font-bold">
+                  <ShieldCheck size={14} className="text-[#15803d]" />
+                  Phone verified / फ़ोन ✓
+                </span>
+              )}
+              {job.aadhaar_last4 && (
+                <span className="inline-flex items-center gap-1.5 bg-card border border-[#16a34a]/30 px-3 py-1.5 rounded-full text-sm font-bold">
+                  <ShieldCheck size={14} className="text-[#15803d]" />
+                  Aadhaar •••• {job.aadhaar_last4}
+                </span>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Details Grid */}
         <div className="grid grid-cols-2 gap-4 mb-8">
@@ -148,18 +174,30 @@ export default function JobDetail() {
         )}
       </div>
 
-      {/* Floating Call Button */}
+      {/* Floating Call + Text Buttons */}
       <div className="fixed bottom-0 left-0 right-0 p-4 bg-background/80 backdrop-blur-md border-t border-border max-w-md mx-auto z-50">
-        <a 
-          href={`tel:${job.contact_phone}`} 
-          className="w-full bg-[#16a34a] hover:bg-[#15803d] text-white rounded-2xl py-4 px-6 flex items-center justify-center gap-4 shadow-xl transition-all active:scale-[0.98]"
-        >
-          <Phone size={32} className="animate-pulse" />
-          <div className="flex flex-col items-start">
-            <span className="font-black text-xl leading-none">CALL NOW</span>
-            <span className="font-serif font-bold text-2xl leading-none mt-1">कॉल करें</span>
-          </div>
-        </a>
+        <div className="grid grid-cols-2 gap-3">
+          <a
+            href={`tel:${job.contact_phone}`}
+            className="bg-[#16a34a] hover:bg-[#15803d] text-white rounded-2xl py-4 px-4 flex items-center justify-center gap-3 shadow-xl transition-all active:scale-[0.98]"
+          >
+            <Phone size={26} className="animate-pulse" />
+            <div className="flex flex-col items-start leading-tight">
+              <span className="font-black text-base">CALL</span>
+              <span className="font-serif font-bold text-lg">कॉल करें</span>
+            </div>
+          </a>
+          <a
+            href={`sms:${job.contact_phone}?body=${encodeURIComponent(`Hi, I saw your job "${job.title}" on Kaam (काम). Is it still open?`)}`}
+            className="bg-accent hover:bg-accent/90 text-accent-foreground rounded-2xl py-4 px-4 flex items-center justify-center gap-3 shadow-xl transition-all active:scale-[0.98]"
+          >
+            <MessageSquare size={26} />
+            <div className="flex flex-col items-start leading-tight">
+              <span className="font-black text-base">TEXT</span>
+              <span className="font-serif font-bold text-lg">मैसेज</span>
+            </div>
+          </a>
+        </div>
       </div>
     </div>
   );

@@ -9,19 +9,21 @@ export interface HealthStatus {
   status: string;
 }
 
+export type ApiErrorDetailsItem = { [key: string]: unknown };
+
+export interface ApiError {
+  error: string;
+  details?: ApiErrorDetailsItem[];
+}
+
 export interface Category {
-  /** Short identifier like "plumbing" */
   slug: string;
-  /** English name */
   name_en: string;
-  /** Hindi name (Devanagari) */
   name_hi: string;
-  /** Lucide icon name to display */
   icon: string;
 }
 
 export interface City {
-  /** Short identifier like "mumbai" */
   slug: string;
   name_en: string;
   name_hi: string;
@@ -29,27 +31,56 @@ export interface City {
   longitude: number;
 }
 
+export interface OtpSendInput {
+  /**
+   * Phone number to send the code to
+   * @minLength 10
+   * @maxLength 15
+   */
+  phone: string;
+}
+
+export interface OtpSendResult {
+  sent: boolean;
+  expires_in_seconds: number;
+  /** Present only in non-production environments. The OTP that would have been sent via SMS. */
+  dev_code?: string;
+}
+
+export interface OtpVerifyInput {
+  /**
+   * @minLength 10
+   * @maxLength 15
+   */
+  phone: string;
+  /**
+   * @minLength 4
+   * @maxLength 8
+   */
+  code: string;
+}
+
+export interface OtpVerifyResult {
+  verified: boolean;
+  error?: string;
+}
+
 export interface Job {
   id: string;
-  /** Short title for the work, e.g. "Need plumber for tap repair" */
   title: string;
-  /** A few sentences about the work */
   description: string;
-  /** Category slug (e.g. "plumbing") */
   category: string;
-  /** Pay per day in rupees (₹) */
   wage_per_day: number;
-  /** City slug (see /cities) */
   city: string;
-  /** Specific area / locality within the city */
   location: string;
-  /** Name of the person who posted the job */
   contact_name: string;
-  /** Phone number to call (10 digits) */
   contact_phone: string;
-  /** How many workers are needed */
   workers_needed: number;
   posted_at: string;
+  /** Whether the contact phone has been verified via OTP */
+  phone_verified: boolean;
+  /** Last 4 digits of the poster's Aadhaar (for trust display); empty string if not provided */
+  aadhaar_last4: string;
 }
 
 export interface CreateJobInput {
@@ -66,7 +97,6 @@ export interface CreateJobInput {
   category: string;
   /** @minimum 1 */
   wage_per_day: number;
-  /** City slug from /cities */
   city: string;
   /**
    * @minLength 1
@@ -79,10 +109,23 @@ export interface CreateJobInput {
    */
   contact_name: string;
   /**
-   * @minLength 6
-   * @maxLength 20
+   * Must already be verified via /otp/verify
+   * @minLength 10
+   * @maxLength 15
    */
   contact_phone: string;
+  /**
+   * Poster's home/permanent address — stored privately for accountability, never exposed in public job listings
+   * @minLength 5
+   * @maxLength 300
+   */
+  contact_address: string;
+  /**
+   * 12-digit Aadhaar number; only the last 4 digits are stored and displayed publicly. Validated with the Verhoeff checksum used by UIDAI.
+   * @minLength 12
+   * @maxLength 14
+   */
+  aadhaar_number: string;
   /** @minimum 1 */
   workers_needed?: number;
 }
@@ -106,17 +149,8 @@ export interface JobsSummary {
 }
 
 export type ListJobsParams = {
-  /**
-   * Filter by city slug (see /cities)
-   */
   city?: string;
-  /**
-   * Filter by category slug
-   */
   category?: string;
-  /**
-   * Filter jobs whose location/area contains this text (case-insensitive)
-   */
   location?: string;
 };
 

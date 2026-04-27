@@ -1,5 +1,5 @@
 import { Router, type IRouter, type Request, type Response } from "express";
-import { db, jobsTable } from "@workspace/db";
+import { db, jobsTable, verifiedPhonesTable } from "@workspace/db";
 import { and, desc, eq, ilike } from "drizzle-orm";
 import {
   ListJobsQueryParams,
@@ -14,10 +14,16 @@ import {
 } from "@workspace/api-zod";
 import { CATEGORY_SLUGS } from "../lib/categories";
 import { CITY_SLUGS } from "../lib/cities";
+import { isValidAadhaar, aadhaarLast4 } from "../lib/aadhaar";
 
 const router: IRouter = Router();
 
-function rowToJob(row: typeof jobsTable.$inferSelect) {
+function normalizePhone(p: string): string {
+  return p.replace(/\D/g, "").slice(-15);
+}
+
+function rowToPublicJob(row: typeof jobsTable.$inferSelect) {
+  // Note: contactAddress is intentionally NOT returned — kept private for accountability.
   return {
     id: row.id,
     title: row.title,
@@ -30,10 +36,10 @@ function rowToJob(row: typeof jobsTable.$inferSelect) {
     contact_phone: row.contactPhone,
     workers_needed: row.workersNeeded,
     posted_at: row.postedAt.toISOString(),
+    phone_verified: row.phoneVerified,
+    aadhaar_last4: row.aadhaarLast4,
   };
 }
-
-// Most-specific routes BEFORE :id
 
 router.get("/jobs/summary", async (req, res) => {
   const parsed = GetJobsSummaryQueryParams.safeParse(req.query);
@@ -54,15 +60,11 @@ router.get("/jobs/summary", async (req, res) => {
 
   const total_jobs = rows.length;
   const average_wage_per_day =
-    total_jobs === 0
-      ? 0
-      : Math.round(rows.reduce((s, r) => s + r.wagePerDay, 0) / total_jobs);
+    total_jobs === 0 ? 0 : Math.round(rows.reduce((s, r) => s + r.wagePerDay, 0) / total_jobs);
   const total_workers_needed = rows.reduce((s, r) => s + r.workersNeeded, 0);
 
   const byCategory = new Map<string, number>();
-  for (const r of rows) {
-    byCategory.set(r.category, (byCategory.get(r.category) ?? 0) + 1);
-  }
+  for (const r of rows) byCategory.set(r.category, (byCategory.get(r.category) ?? 0) + 1);
   const jobs_by_category = Array.from(byCategory.entries())
     .map(([category, count]) => ({ category, count }))
     .sort((a, b) => b.count - a.count);
@@ -105,7 +107,7 @@ router.get("/jobs/recent", async (req, res) => {
     .where(conditions.length > 0 ? and(...conditions) : undefined)
     .orderBy(desc(jobsTable.postedAt))
     .limit(8);
-  const data = GetRecentJobsResponse.parse(rows.map(rowToJob));
+  const data = GetRecentJobsResponse.parse(rows.map(rowToPublicJob));
   res.json(data);
 });
 
@@ -118,12 +120,8 @@ router.get("/jobs", async (req: Request, res: Response) => {
   const { category, location, city } = parsed.data;
 
   const conditions = [];
-  if (city && CITY_SLUGS.has(city)) {
-    conditions.push(eq(jobsTable.city, city));
-  }
-  if (category && CATEGORY_SLUGS.has(category)) {
-    conditions.push(eq(jobsTable.category, category));
-  }
+  if (city && CITY_SLUGS.has(city)) conditions.push(eq(jobsTable.city, city));
+  if (category && CATEGORY_SLUGS.has(category)) conditions.push(eq(jobsTable.category, category));
   if (location && location.trim().length > 0) {
     conditions.push(ilike(jobsTable.location, `%${location.trim()}%`));
   }
@@ -134,7 +132,7 @@ router.get("/jobs", async (req: Request, res: Response) => {
     .where(conditions.length > 0 ? and(...conditions) : undefined)
     .orderBy(desc(jobsTable.postedAt));
 
-  const data = ListJobsResponse.parse(rows.map(rowToJob));
+  const data = ListJobsResponse.parse(rows.map(rowToPublicJob));
   res.json(data);
 });
 
@@ -153,6 +151,23 @@ router.post("/jobs", async (req: Request, res: Response) => {
     res.status(400).json({ error: "Unknown city" });
     return;
   }
+  if (!isValidAadhaar(body.aadhaar_number)) {
+    res.status(400).json({ error: "Aadhaar number is not valid. Please double-check the 12 digits." });
+    return;
+  }
+
+  const phone = normalizePhone(body.contact_phone);
+  const [verified] = await db
+    .select()
+    .from(verifiedPhonesTable)
+    .where(eq(verifiedPhonesTable.phone, phone))
+    .limit(1);
+  if (!verified) {
+    res.status(400).json({
+      error: "Phone number is not verified. Please verify your phone with the OTP first.",
+    });
+    return;
+  }
 
   const [row] = await db
     .insert(jobsTable)
@@ -164,7 +179,10 @@ router.post("/jobs", async (req: Request, res: Response) => {
       city: body.city,
       location: body.location,
       contactName: body.contact_name,
-      contactPhone: body.contact_phone,
+      contactPhone: phone,
+      contactAddress: body.contact_address,
+      aadhaarLast4: aadhaarLast4(body.aadhaar_number),
+      phoneVerified: true,
       workersNeeded: body.workers_needed ?? 1,
     })
     .returning();
@@ -174,7 +192,7 @@ router.post("/jobs", async (req: Request, res: Response) => {
     return;
   }
 
-  const data = GetJobResponse.parse(rowToJob(row));
+  const data = GetJobResponse.parse(rowToPublicJob(row));
   res.status(201).json(data);
 });
 
@@ -203,7 +221,7 @@ router.get("/jobs/:id", async (req: Request, res: Response) => {
     return;
   }
 
-  const data = GetJobResponse.parse(rowToJob(row));
+  const data = GetJobResponse.parse(rowToPublicJob(row));
   res.json(data);
 });
 

@@ -8,7 +8,6 @@
 import * as zod from "zod";
 
 /**
- * Returns server health status
  * @summary Health check
  */
 export const HealthCheckResponse = zod.object({
@@ -16,23 +15,21 @@ export const HealthCheckResponse = zod.object({
 });
 
 /**
- * Returns all available work categories with icons
  * @summary List all work categories
  */
 export const ListCategoriesResponseItem = zod.object({
-  slug: zod.string().describe('Short identifier like \"plumbing\"'),
-  name_en: zod.string().describe("English name"),
-  name_hi: zod.string().describe("Hindi name (Devanagari)"),
-  icon: zod.string().describe("Lucide icon name to display"),
+  slug: zod.string(),
+  name_en: zod.string(),
+  name_hi: zod.string(),
+  icon: zod.string(),
 });
 export const ListCategoriesResponse = zod.array(ListCategoriesResponseItem);
 
 /**
- * Returns all cities the app supports for tagging jobs, with bilingual names and approximate coordinates for nearest-city detection.
  * @summary List supported cities
  */
 export const ListCitiesResponseItem = zod.object({
-  slug: zod.string().describe('Short identifier like \"mumbai\"'),
+  slug: zod.string(),
   name_en: zod.string(),
   name_hi: zod.string(),
   latitude: zod.number(),
@@ -41,42 +38,84 @@ export const ListCitiesResponseItem = zod.object({
 export const ListCitiesResponse = zod.array(ListCitiesResponseItem);
 
 /**
- * Browse daily wage jobs, optionally filtered by city, category, or location text
- * @summary List job postings
+ * Generates a 6-digit code valid for 10 minutes. In production this would send via SMS; in development the code is returned in the response as `dev_code` so flows can be completed without an SMS provider.
+ * @summary Send a one-time verification code to a phone number
  */
-export const ListJobsQueryParams = zod.object({
-  city: zod.coerce
+export const sendOtpBodyPhoneMin = 10;
+export const sendOtpBodyPhoneMax = 15;
+
+export const SendOtpBody = zod.object({
+  phone: zod
     .string()
-    .optional()
-    .describe("Filter by city slug (see \/cities)"),
-  category: zod.coerce.string().optional().describe("Filter by category slug"),
-  location: zod.coerce
+    .min(sendOtpBodyPhoneMin)
+    .max(sendOtpBodyPhoneMax)
+    .describe("Phone number to send the code to"),
+});
+
+export const SendOtpResponse = zod.object({
+  sent: zod.boolean(),
+  expires_in_seconds: zod.number(),
+  dev_code: zod
     .string()
     .optional()
     .describe(
-      "Filter jobs whose location\/area contains this text (case-insensitive)",
+      "Present only in non-production environments. The OTP that would have been sent via SMS.",
     ),
+});
+
+/**
+ * @summary Verify a code previously sent to a phone number
+ */
+export const verifyOtpBodyPhoneMin = 10;
+export const verifyOtpBodyPhoneMax = 15;
+
+export const verifyOtpBodyCodeMin = 4;
+export const verifyOtpBodyCodeMax = 8;
+
+export const VerifyOtpBody = zod.object({
+  phone: zod.string().min(verifyOtpBodyPhoneMin).max(verifyOtpBodyPhoneMax),
+  code: zod.string().min(verifyOtpBodyCodeMin).max(verifyOtpBodyCodeMax),
+});
+
+export const VerifyOtpResponse = zod.object({
+  verified: zod.boolean(),
+  error: zod.string().optional(),
+});
+
+/**
+ * @summary List job postings
+ */
+export const ListJobsQueryParams = zod.object({
+  city: zod.coerce.string().optional(),
+  category: zod.coerce.string().optional(),
+  location: zod.coerce.string().optional(),
 });
 
 export const ListJobsResponseItem = zod.object({
   id: zod.string(),
-  title: zod
-    .string()
-    .describe('Short title for the work, e.g. \"Need plumber for tap repair\"'),
-  description: zod.string().describe("A few sentences about the work"),
-  category: zod.string().describe('Category slug (e.g. \"plumbing\")'),
-  wage_per_day: zod.number().describe("Pay per day in rupees (₹)"),
-  city: zod.string().describe("City slug (see \/cities)"),
-  location: zod.string().describe("Specific area \/ locality within the city"),
-  contact_name: zod.string().describe("Name of the person who posted the job"),
-  contact_phone: zod.string().describe("Phone number to call (10 digits)"),
-  workers_needed: zod.number().describe("How many workers are needed"),
+  title: zod.string(),
+  description: zod.string(),
+  category: zod.string(),
+  wage_per_day: zod.number(),
+  city: zod.string(),
+  location: zod.string(),
+  contact_name: zod.string(),
+  contact_phone: zod.string(),
+  workers_needed: zod.number(),
   posted_at: zod.coerce.date(),
+  phone_verified: zod
+    .boolean()
+    .describe("Whether the contact phone has been verified via OTP"),
+  aadhaar_last4: zod
+    .string()
+    .describe(
+      "Last 4 digits of the poster's Aadhaar (for trust display); empty string if not provided",
+    ),
 });
 export const ListJobsResponse = zod.array(ListJobsResponseItem);
 
 /**
- * Anyone can post a daily wage job opening
+ * Requires the contact phone to have been verified via /otp/verify, plus a valid-format Aadhaar number and the poster's address.
  * @summary Post a new job
  */
 export const createJobBodyTitleMin = 3;
@@ -88,8 +127,14 @@ export const createJobBodyLocationMax = 200;
 
 export const createJobBodyContactNameMax = 80;
 
-export const createJobBodyContactPhoneMin = 6;
-export const createJobBodyContactPhoneMax = 20;
+export const createJobBodyContactPhoneMin = 10;
+export const createJobBodyContactPhoneMax = 15;
+
+export const createJobBodyContactAddressMin = 5;
+export const createJobBodyContactAddressMax = 300;
+
+export const createJobBodyAadhaarNumberMin = 12;
+export const createJobBodyAadhaarNumberMax = 14;
 
 export const createJobBodyWorkersNeededDefault = 1;
 
@@ -98,46 +143,60 @@ export const CreateJobBody = zod.object({
   description: zod.string().min(1).max(createJobBodyDescriptionMax),
   category: zod.string(),
   wage_per_day: zod.number().min(1),
-  city: zod.string().describe("City slug from \/cities"),
+  city: zod.string(),
   location: zod.string().min(1).max(createJobBodyLocationMax),
   contact_name: zod.string().min(1).max(createJobBodyContactNameMax),
   contact_phone: zod
     .string()
     .min(createJobBodyContactPhoneMin)
-    .max(createJobBodyContactPhoneMax),
+    .max(createJobBodyContactPhoneMax)
+    .describe("Must already be verified via \/otp\/verify"),
+  contact_address: zod
+    .string()
+    .min(createJobBodyContactAddressMin)
+    .max(createJobBodyContactAddressMax)
+    .describe(
+      "Poster's home\/permanent address — stored privately for accountability, never exposed in public job listings",
+    ),
+  aadhaar_number: zod
+    .string()
+    .min(createJobBodyAadhaarNumberMin)
+    .max(createJobBodyAadhaarNumberMax)
+    .describe(
+      "12-digit Aadhaar number; only the last 4 digits are stored and displayed publicly. Validated with the Verhoeff checksum used by UIDAI.",
+    ),
   workers_needed: zod
     .number()
     .min(1)
     .default(createJobBodyWorkersNeededDefault),
 });
 
-/**
- * @summary Get a single job by ID
- */
 export const GetJobParams = zod.object({
   id: zod.coerce.string(),
 });
 
 export const GetJobResponse = zod.object({
   id: zod.string(),
-  title: zod
-    .string()
-    .describe('Short title for the work, e.g. \"Need plumber for tap repair\"'),
-  description: zod.string().describe("A few sentences about the work"),
-  category: zod.string().describe('Category slug (e.g. \"plumbing\")'),
-  wage_per_day: zod.number().describe("Pay per day in rupees (₹)"),
-  city: zod.string().describe("City slug (see \/cities)"),
-  location: zod.string().describe("Specific area \/ locality within the city"),
-  contact_name: zod.string().describe("Name of the person who posted the job"),
-  contact_phone: zod.string().describe("Phone number to call (10 digits)"),
-  workers_needed: zod.number().describe("How many workers are needed"),
+  title: zod.string(),
+  description: zod.string(),
+  category: zod.string(),
+  wage_per_day: zod.number(),
+  city: zod.string(),
+  location: zod.string(),
+  contact_name: zod.string(),
+  contact_phone: zod.string(),
+  workers_needed: zod.number(),
   posted_at: zod.coerce.date(),
+  phone_verified: zod
+    .boolean()
+    .describe("Whether the contact phone has been verified via OTP"),
+  aadhaar_last4: zod
+    .string()
+    .describe(
+      "Last 4 digits of the poster's Aadhaar (for trust display); empty string if not provided",
+    ),
 });
 
-/**
- * Returns aggregated stats — total jobs, average daily wage, jobs per category, top locations. Optionally scoped to a city.
- * @summary Dashboard summary of jobs
- */
 export const GetJobsSummaryQueryParams = zod.object({
   city: zod.coerce.string().optional(),
 });
@@ -160,27 +219,29 @@ export const GetJobsSummaryResponse = zod.object({
   ),
 });
 
-/**
- * Returns the most recent jobs posted (limit 8). Optionally scoped to a city.
- * @summary Recently posted jobs
- */
 export const GetRecentJobsQueryParams = zod.object({
   city: zod.coerce.string().optional(),
 });
 
 export const GetRecentJobsResponseItem = zod.object({
   id: zod.string(),
-  title: zod
-    .string()
-    .describe('Short title for the work, e.g. \"Need plumber for tap repair\"'),
-  description: zod.string().describe("A few sentences about the work"),
-  category: zod.string().describe('Category slug (e.g. \"plumbing\")'),
-  wage_per_day: zod.number().describe("Pay per day in rupees (₹)"),
-  city: zod.string().describe("City slug (see \/cities)"),
-  location: zod.string().describe("Specific area \/ locality within the city"),
-  contact_name: zod.string().describe("Name of the person who posted the job"),
-  contact_phone: zod.string().describe("Phone number to call (10 digits)"),
-  workers_needed: zod.number().describe("How many workers are needed"),
+  title: zod.string(),
+  description: zod.string(),
+  category: zod.string(),
+  wage_per_day: zod.number(),
+  city: zod.string(),
+  location: zod.string(),
+  contact_name: zod.string(),
+  contact_phone: zod.string(),
+  workers_needed: zod.number(),
   posted_at: zod.coerce.date(),
+  phone_verified: zod
+    .boolean()
+    .describe("Whether the contact phone has been verified via OTP"),
+  aadhaar_last4: zod
+    .string()
+    .describe(
+      "Last 4 digits of the poster's Aadhaar (for trust display); empty string if not provided",
+    ),
 });
 export const GetRecentJobsResponse = zod.array(GetRecentJobsResponseItem);

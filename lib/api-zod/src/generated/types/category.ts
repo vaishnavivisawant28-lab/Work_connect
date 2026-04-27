@@ -7,12 +7,8 @@
  */
 
 export interface Category {
-  /** Short identifier like "plumbing" */
   slug: string;
-  /** English name */
   name_en: string;
-  /** Hindi name (Devanagari) */
   name_hi: string;
-  /** Lucide icon name to display */
   icon: string;
 }

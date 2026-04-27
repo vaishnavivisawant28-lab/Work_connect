@@ -1,7 +1,7 @@
 import React from 'react';
 import type { Job } from '@workspace/api-client-react';
 import { DynamicIcon } from './icons';
-import { MapPin, Users, Clock, Phone } from 'lucide-react';
+import { MapPin, Users, Clock, Phone, MessageSquare, ShieldCheck } from 'lucide-react';
 import { Link } from 'wouter';
 
 interface JobCardProps {
@@ -19,6 +19,10 @@ export function JobCard({ job, categoryIcon = 'MoreHorizontal', categoryNameHi =
     if (hours < 24) return `${hours}h ago / ${hours} घंटे पहले`;
     return `${Math.floor(hours / 24)}d ago / ${Math.floor(hours / 24)} दिन पहले`;
   };
+
+  const smsBody = encodeURIComponent(
+    `Hi, I saw your job "${job.title}" on Kaam (काम). Is it still open?`
+  );
 
   return (
     <div className="bg-card rounded-2xl shadow-md p-4 mb-4 border border-card-border overflow-hidden active:scale-[0.98] transition-transform">
@@ -39,7 +43,7 @@ export function JobCard({ job, categoryIcon = 'MoreHorizontal', categoryNameHi =
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-2 mb-4">
+        <div className="flex flex-wrap gap-2 mb-3">
           <div className="bg-primary/10 text-primary px-3 py-1 rounded-lg flex items-center gap-1.5 font-bold">
             <span className="text-2xl font-serif">₹{job.wage_per_day}</span>
             <div className="flex flex-col text-[10px] leading-[1.1]">
@@ -53,18 +57,29 @@ export function JobCard({ job, categoryIcon = 'MoreHorizontal', categoryNameHi =
           </div>
         </div>
 
-        <div className="flex flex-col gap-2 mb-4 text-sm text-foreground">
+        {/* Trust badges */}
+        {(job.phone_verified || job.aadhaar_last4) && (
+          <div className="flex flex-wrap gap-1.5 mb-3">
+            {job.phone_verified && (
+              <span className="inline-flex items-center gap-1 bg-[#16a34a]/10 text-[#15803d] px-2 py-0.5 rounded-md text-[11px] font-bold">
+                <ShieldCheck size={12} />
+                Phone ✓ / फ़ोन ✓
+              </span>
+            )}
+            {job.aadhaar_last4 && (
+              <span className="inline-flex items-center gap-1 bg-accent/10 text-accent px-2 py-0.5 rounded-md text-[11px] font-bold">
+                <ShieldCheck size={12} />
+                ID •••• {job.aadhaar_last4}
+              </span>
+            )}
+          </div>
+        )}
+
+        <div className="flex flex-col gap-1.5 mb-4 text-sm text-foreground">
           <div className="flex items-center gap-2">
             <MapPin size={18} className="text-muted-foreground shrink-0" />
             <span className="font-medium truncate">{job.location}</span>
           </div>
-          {job.city && job.city !== 'other' && (
-            <div className="flex items-center gap-2 text-muted-foreground text-xs">
-              <span className="bg-muted px-2 py-0.5 rounded-full font-bold uppercase tracking-wide">
-                {job.city}
-              </span>
-            </div>
-          )}
           <div className="flex items-center gap-2 text-muted-foreground">
             <Clock size={16} className="shrink-0" />
             <span className="text-xs font-medium">{timeAgo(job.posted_at)}</span>
@@ -72,18 +87,30 @@ export function JobCard({ job, categoryIcon = 'MoreHorizontal', categoryNameHi =
         </div>
       </Link>
 
-      <a 
-        href={`tel:${job.contact_phone}`} 
-        className="w-full bg-[#16a34a] hover:bg-[#15803d] text-white rounded-xl py-3 px-4 flex items-center justify-center gap-2 shadow-lg transition-colors font-bold text-lg"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <Phone size={24} />
-        <div className="flex items-center gap-2">
-          <span>Call Now</span>
-          <span className="opacity-60 text-sm">|</span>
-          <span className="font-serif">कॉल करें</span>
-        </div>
-      </a>
+      <div className="grid grid-cols-2 gap-2">
+        <a
+          href={`tel:${job.contact_phone}`}
+          className="bg-[#16a34a] hover:bg-[#15803d] text-white rounded-xl py-2.5 px-3 flex items-center justify-center gap-2 shadow-md transition-colors font-bold"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <Phone size={20} />
+          <div className="flex flex-col items-start leading-tight">
+            <span className="text-sm">Call</span>
+            <span className="font-serif text-xs opacity-90">कॉल</span>
+          </div>
+        </a>
+        <a
+          href={`sms:${job.contact_phone}?body=${smsBody}`}
+          className="bg-accent hover:bg-accent/90 text-accent-foreground rounded-xl py-2.5 px-3 flex items-center justify-center gap-2 shadow-md transition-colors font-bold"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <MessageSquare size={20} />
+          <div className="flex flex-col items-start leading-tight">
+            <span className="text-sm">Text</span>
+            <span className="font-serif text-xs opacity-90">मैसेज</span>
+          </div>
+        </a>
+      </div>
     </div>
   );
 }

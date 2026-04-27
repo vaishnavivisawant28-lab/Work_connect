@@ -16,13 +16,14 @@ tags:
     description: Work categories
   - name: cities
     description: Cities
+  - name: otp
+    description: Phone verification
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -36,7 +37,6 @@ paths:
       operationId: listCategories
       tags: [categories]
       summary: List all work categories
-      description: Returns all available work categories with icons
       responses:
         "200":
           description: List of categories
@@ -52,7 +52,6 @@ paths:
       operationId: listCities
       tags: [cities]
       summary: List supported cities
-      description: Returns all cities the app supports for tagging jobs, with bilingual names and approximate coordinates for nearest-city detection.
       responses:
         "200":
           description: List of cities
@@ -63,31 +62,63 @@ paths:
                 items:
                   $ref: "#/components/schemas/City"
 
+  /otp/send:
+    post:
+      operationId: sendOtp
+      tags: [otp]
+      summary: Send a one-time verification code to a phone number
+      description: Generates a 6-digit code valid for 10 minutes. In production this would send via SMS; in development the code is returned in the response as `dev_code` so flows can be completed without an SMS provider.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OtpSendInput"
+      responses:
+        "200":
+          description: Code generated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OtpSendResult"
+
+  /otp/verify:
+    post:
+      operationId: verifyOtp
+      tags: [otp]
+      summary: Verify a code previously sent to a phone number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OtpVerifyInput"
+      responses:
+        "200":
+          description: Verification result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OtpVerifyResult"
+
   /jobs:
     get:
       operationId: listJobs
       tags: [jobs]
       summary: List job postings
-      description: Browse daily wage jobs, optionally filtered by city, category, or location text
       parameters:
         - name: city
           in: query
           required: false
-          schema:
-            type: string
-          description: Filter by city slug (see /cities)
+          schema: { type: string }
         - name: category
           in: query
           required: false
-          schema:
-            type: string
-          description: Filter by category slug
+          schema: { type: string }
         - name: location
           in: query
           required: false
-          schema:
-            type: string
-          description: Filter jobs whose location/area contains this text (case-insensitive)
+          schema: { type: string }
       responses:
         "200":
           description: List of jobs
@@ -101,7 +132,7 @@ paths:
       operationId: createJob
       tags: [jobs]
       summary: Post a new job
-      description: Anyone can post a daily wage job opening
+      description: Requires the contact phone to have been verified via /otp/verify, plus a valid-format Aadhaar number and the poster's address.
       requestBody:
         required: true
         content:
@@ -115,18 +146,22 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Job"
+        "400":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
 
   /jobs/{id}:
     get:
       operationId: getJob
       tags: [jobs]
-      summary: Get a single job by ID
       parameters:
         - name: id
           in: path
           required: true
-          schema:
-            type: string
+          schema: { type: string }
       responses:
         "200":
           description: The job
@@ -141,14 +176,11 @@ paths:
     get:
       operationId: getJobsSummary
       tags: [jobs]
-      summary: Dashboard summary of jobs
-      description: Returns aggregated stats — total jobs, average daily wage, jobs per category, top locations. Optionally scoped to a city.
       parameters:
         - name: city
           in: query
           required: false
-          schema:
-            type: string
+          schema: { type: string }
       responses:
         "200":
           description: Summary stats
@@ -161,14 +193,11 @@ paths:
     get:
       operationId: getRecentJobs
       tags: [jobs]
-      summary: Recently posted jobs
-      description: Returns the most recent jobs posted (limit 8). Optionally scoped to a city.
       parameters:
         - name: city
           in: query
           required: false
-          schema:
-            type: string
+          schema: { type: string }
       responses:
         "200":
           description: Recent jobs
@@ -184,88 +213,95 @@ components:
     HealthStatus:
       type: object
       properties:
-        status:
-          type: string
-      required:
-        - status
+        status: { type: string }
+      required: [status]
+
+    ApiError:
+      type: object
+      properties:
+        error: { type: string }
+        details:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+      required: [error]
 
     Category:
       type: object
       properties:
-        slug:
-          type: string
-          description: Short identifier like "plumbing"
-        name_en:
-          type: string
-          description: English name
-        name_hi:
-          type: string
-          description: Hindi name (Devanagari)
-        icon:
-          type: string
-          description: Lucide icon name to display
-      required:
-        - slug
-        - name_en
-        - name_hi
-        - icon
+        slug: { type: string }
+        name_en: { type: string }
+        name_hi: { type: string }
+        icon: { type: string }
+      required: [slug, name_en, name_hi, icon]
 
     City:
       type: object
       properties:
-        slug:
+        slug: { type: string }
+        name_en: { type: string }
+        name_hi: { type: string }
+        latitude: { type: number }
+        longitude: { type: number }
+      required: [slug, name_en, name_hi, latitude, longitude]
+
+    OtpSendInput:
+      type: object
+      properties:
+        phone:
           type: string
-          description: Short identifier like "mumbai"
-        name_en:
+          minLength: 10
+          maxLength: 15
+          description: Phone number to send the code to
+      required: [phone]
+
+    OtpSendResult:
+      type: object
+      properties:
+        sent:
+          type: boolean
+        expires_in_seconds:
+          type: integer
+        dev_code:
           type: string
-        name_hi:
-          type: string
-        latitude:
-          type: number
-        longitude:
-          type: number
-      required:
-        - slug
-        - name_en
-        - name_hi
-        - latitude
-        - longitude
+          description: Present only in non-production environments. The OTP that would have been sent via SMS.
+      required: [sent, expires_in_seconds]
+
+    OtpVerifyInput:
+      type: object
+      properties:
+        phone: { type: string, minLength: 10, maxLength: 15 }
+        code: { type: string, minLength: 4, maxLength: 8 }
+      required: [phone, code]
+
+    OtpVerifyResult:
+      type: object
+      properties:
+        verified: { type: boolean }
+        error: { type: string }
+      required: [verified]
 
     Job:
       type: object
       properties:
-        id:
+        id: { type: string }
+        title: { type: string }
+        description: { type: string }
+        category: { type: string }
+        wage_per_day: { type: integer }
+        city: { type: string }
+        location: { type: string }
+        contact_name: { type: string }
+        contact_phone: { type: string }
+        workers_needed: { type: integer }
+        posted_at: { type: string, format: date-time }
+        phone_verified:
+          type: boolean
+          description: Whether the contact phone has been verified via OTP
+        aadhaar_last4:
           type: string
-        title:
-          type: string
-          description: Short title for the work, e.g. "Need plumber for tap repair"
-        description:
-          type: string
-          description: A few sentences about the work
-        category:
-          type: string
-          description: Category slug (e.g. "plumbing")
-        wage_per_day:
-          type: integer
-          description: Pay per day in rupees (₹)
-        city:
-          type: string
-          description: City slug (see /cities)
-        location:
-          type: string
-          description: Specific area / locality within the city
-        contact_name:
-          type: string
-          description: Name of the person who posted the job
-        contact_phone:
-          type: string
-          description: Phone number to call (10 digits)
-        workers_needed:
-          type: integer
-          description: How many workers are needed
-        posted_at:
-          type: string
-          format: date-time
+          description: Last 4 digits of the poster's Aadhaar (for trust display); empty string if not provided
       required:
         - id
         - title
@@ -278,42 +314,35 @@ components:
         - contact_phone
         - workers_needed
         - posted_at
+        - phone_verified
+        - aadhaar_last4
 
     CreateJobInput:
       type: object
       properties:
-        title:
-          type: string
-          minLength: 3
-          maxLength: 120
-        description:
-          type: string
-          minLength: 1
-          maxLength: 1000
-        category:
-          type: string
-        wage_per_day:
-          type: integer
-          minimum: 1
-        city:
-          type: string
-          description: City slug from /cities
-        location:
-          type: string
-          minLength: 1
-          maxLength: 200
-        contact_name:
-          type: string
-          minLength: 1
-          maxLength: 80
+        title: { type: string, minLength: 3, maxLength: 120 }
+        description: { type: string, minLength: 1, maxLength: 1000 }
+        category: { type: string }
+        wage_per_day: { type: integer, minimum: 1 }
+        city: { type: string }
+        location: { type: string, minLength: 1, maxLength: 200 }
+        contact_name: { type: string, minLength: 1, maxLength: 80 }
         contact_phone:
           type: string
-          minLength: 6
-          maxLength: 20
-        workers_needed:
-          type: integer
-          minimum: 1
-          default: 1
+          minLength: 10
+          maxLength: 15
+          description: Must already be verified via /otp/verify
+        contact_address:
+          type: string
+          minLength: 5
+          maxLength: 300
+          description: Poster's home/permanent address — stored privately for accountability, never exposed in public job listings
+        aadhaar_number:
+          type: string
+          minLength: 12
+          maxLength: 14
+          description: 12-digit Aadhaar number; only the last 4 digits are stored and displayed publicly. Validated with the Verhoeff checksum used by UIDAI.
+        workers_needed: { type: integer, minimum: 1, default: 1 }
       required:
         - title
         - description
@@ -323,46 +352,35 @@ components:
         - location
         - contact_name
         - contact_phone
+        - contact_address
+        - aadhaar_number
 
     CategoryCount:
       type: object
       properties:
-        category:
-          type: string
-        count:
-          type: integer
-      required:
-        - category
-        - count
+        category: { type: string }
+        count: { type: integer }
+      required: [category, count]
 
     LocationCount:
       type: object
       properties:
-        location:
-          type: string
-        count:
-          type: integer
-      required:
-        - location
-        - count
+        location: { type: string }
+        count: { type: integer }
+      required: [location, count]
 
     JobsSummary:
       type: object
       properties:
-        total_jobs:
-          type: integer
-        average_wage_per_day:
-          type: integer
-        total_workers_needed:
-          type: integer
+        total_jobs: { type: integer }
+        average_wage_per_day: { type: integer }
+        total_workers_needed: { type: integer }
         jobs_by_category:
           type: array
-          items:
-            $ref: "#/components/schemas/CategoryCount"
+          items: { $ref: "#/components/schemas/CategoryCount" }
         top_locations:
           type: array
-          items:
-            $ref: "#/components/schemas/LocationCount"
+          items: { $ref: "#/components/schemas/LocationCount" }
       required:
         - total_jobs
         - average_wage_per_day

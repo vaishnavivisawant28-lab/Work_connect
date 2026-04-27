@@ -17,6 +17,7 @@ import type {
 } from "@tanstack/react-query";
 
 import type {
+  ApiError,
   Category,
   City,
   CreateJobInput,
@@ -26,6 +27,10 @@ import type {
   Job,
   JobsSummary,
   ListJobsParams,
+  OtpSendInput,
+  OtpSendResult,
+  OtpVerifyInput,
+  OtpVerifyResult,
 } from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
@@ -38,7 +43,6 @@ type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 /**
- * Returns server health status
  * @summary Health check
  */
 export const getHealthCheckUrl = () => {
@@ -114,7 +118,6 @@ export function useHealthCheck<
 }
 
 /**
- * Returns all available work categories with icons
  * @summary List all work categories
  */
 export const getListCategoriesUrl = () => {
@@ -190,7 +193,6 @@ export function useListCategories<
 }
 
 /**
- * Returns all cities the app supports for tagging jobs, with bilingual names and approximate coordinates for nearest-city detection.
  * @summary List supported cities
  */
 export const getListCitiesUrl = () => {
@@ -264,7 +266,179 @@ export function useListCities<
 }
 
 /**
- * Browse daily wage jobs, optionally filtered by city, category, or location text
+ * Generates a 6-digit code valid for 10 minutes. In production this would send via SMS; in development the code is returned in the response as `dev_code` so flows can be completed without an SMS provider.
+ * @summary Send a one-time verification code to a phone number
+ */
+export const getSendOtpUrl = () => {
+  return `/api/otp/send`;
+};
+
+export const sendOtp = async (
+  otpSendInput: OtpSendInput,
+  options?: RequestInit,
+): Promise<OtpSendResult> => {
+  return customFetch<OtpSendResult>(getSendOtpUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(otpSendInput),
+  });
+};
+
+export const getSendOtpMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendOtp>>,
+    TError,
+    { data: BodyType<OtpSendInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof sendOtp>>,
+  TError,
+  { data: BodyType<OtpSendInput> },
+  TContext
+> => {
+  const mutationKey = ["sendOtp"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof sendOtp>>,
+    { data: BodyType<OtpSendInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return sendOtp(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SendOtpMutationResult = NonNullable<
+  Awaited<ReturnType<typeof sendOtp>>
+>;
+export type SendOtpMutationBody = BodyType<OtpSendInput>;
+export type SendOtpMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Send a one-time verification code to a phone number
+ */
+export const useSendOtp = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendOtp>>,
+    TError,
+    { data: BodyType<OtpSendInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof sendOtp>>,
+  TError,
+  { data: BodyType<OtpSendInput> },
+  TContext
+> => {
+  return useMutation(getSendOtpMutationOptions(options));
+};
+
+/**
+ * @summary Verify a code previously sent to a phone number
+ */
+export const getVerifyOtpUrl = () => {
+  return `/api/otp/verify`;
+};
+
+export const verifyOtp = async (
+  otpVerifyInput: OtpVerifyInput,
+  options?: RequestInit,
+): Promise<OtpVerifyResult> => {
+  return customFetch<OtpVerifyResult>(getVerifyOtpUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(otpVerifyInput),
+  });
+};
+
+export const getVerifyOtpMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof verifyOtp>>,
+    TError,
+    { data: BodyType<OtpVerifyInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof verifyOtp>>,
+  TError,
+  { data: BodyType<OtpVerifyInput> },
+  TContext
+> => {
+  const mutationKey = ["verifyOtp"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof verifyOtp>>,
+    { data: BodyType<OtpVerifyInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return verifyOtp(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type VerifyOtpMutationResult = NonNullable<
+  Awaited<ReturnType<typeof verifyOtp>>
+>;
+export type VerifyOtpMutationBody = BodyType<OtpVerifyInput>;
+export type VerifyOtpMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Verify a code previously sent to a phone number
+ */
+export const useVerifyOtp = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof verifyOtp>>,
+    TError,
+    { data: BodyType<OtpVerifyInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof verifyOtp>>,
+  TError,
+  { data: BodyType<OtpVerifyInput> },
+  TContext
+> => {
+  return useMutation(getVerifyOtpMutationOptions(options));
+};
+
+/**
  * @summary List job postings
  */
 export const getListJobsUrl = (params?: ListJobsParams) => {
@@ -359,7 +533,7 @@ export function useListJobs<
 }
 
 /**
- * Anyone can post a daily wage job opening
+ * Requires the contact phone to have been verified via /otp/verify, plus a valid-format Aadhaar number and the poster's address.
  * @summary Post a new job
  */
 export const getCreateJobUrl = () => {
@@ -379,7 +553,7 @@ export const createJob = async (
 };
 
 export const getCreateJobMutationOptions = <
-  TError = ErrorType<unknown>,
+  TError = ErrorType<ApiError>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
@@ -420,13 +594,13 @@ export type CreateJobMutationResult = NonNullable<
   Awaited<ReturnType<typeof createJob>>
 >;
 export type CreateJobMutationBody = BodyType<CreateJobInput>;
-export type CreateJobMutationError = ErrorType<unknown>;
+export type CreateJobMutationError = ErrorType<ApiError>;
 
 /**
  * @summary Post a new job
  */
 export const useCreateJob = <
-  TError = ErrorType<unknown>,
+  TError = ErrorType<ApiError>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
@@ -445,9 +619,6 @@ export const useCreateJob = <
   return useMutation(getCreateJobMutationOptions(options));
 };
 
-/**
- * @summary Get a single job by ID
- */
 export const getGetJobUrl = (id: string) => {
   return `/api/jobs/${id}`;
 };
@@ -497,10 +668,6 @@ export const getGetJobQueryOptions = <
 export type GetJobQueryResult = NonNullable<Awaited<ReturnType<typeof getJob>>>;
 export type GetJobQueryError = ErrorType<void>;
 
-/**
- * @summary Get a single job by ID
- */
-
 export function useGetJob<
   TData = Awaited<ReturnType<typeof getJob>>,
   TError = ErrorType<void>,
@@ -520,10 +687,6 @@ export function useGetJob<
   return { ...query, queryKey: queryOptions.queryKey };
 }
 
-/**
- * Returns aggregated stats — total jobs, average daily wage, jobs per category, top locations. Optionally scoped to a city.
- * @summary Dashboard summary of jobs
- */
 export const getGetJobsSummaryUrl = (params?: GetJobsSummaryParams) => {
   const normalizedParams = new URLSearchParams();
 
@@ -588,10 +751,6 @@ export type GetJobsSummaryQueryResult = NonNullable<
 >;
 export type GetJobsSummaryQueryError = ErrorType<unknown>;
 
-/**
- * @summary Dashboard summary of jobs
- */
-
 export function useGetJobsSummary<
   TData = Awaited<ReturnType<typeof getJobsSummary>>,
   TError = ErrorType<unknown>,
@@ -615,10 +774,6 @@ export function useGetJobsSummary<
   return { ...query, queryKey: queryOptions.queryKey };
 }
 
-/**
- * Returns the most recent jobs posted (limit 8). Optionally scoped to a city.
- * @summary Recently posted jobs
- */
 export const getGetRecentJobsUrl = (params?: GetRecentJobsParams) => {
   const normalizedParams = new URLSearchParams();
 
@@ -682,10 +837,6 @@ export type GetRecentJobsQueryResult = NonNullable<
   Awaited<ReturnType<typeof getRecentJobs>>
 >;
 export type GetRecentJobsQueryError = ErrorType<unknown>;
-
-/**
- * @summary Recently posted jobs
- */
 
 export function useGetRecentJobs<
   TData = Awaited<ReturnType<typeof getRecentJobs>>,

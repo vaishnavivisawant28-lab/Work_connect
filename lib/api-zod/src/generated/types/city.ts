@@ -7,7 +7,6 @@
  */
 
 export interface City {
-  /** Short identifier like "mumbai" */
   slug: string;
   name_en: string;
   name_hi: string;

@@ -20,7 +20,6 @@ export interface CreateJobInput {
   category: string;
   /** @minimum 1 */
   wage_per_day: number;
-  /** City slug from /cities */
   city: string;
   /**
    * @minLength 1
@@ -33,10 +32,23 @@ export interface CreateJobInput {
    */
   contact_name: string;
   /**
-   * @minLength 6
-   * @maxLength 20
+   * Must already be verified via /otp/verify
+   * @minLength 10
+   * @maxLength 15
    */
   contact_phone: string;
+  /**
+   * Poster's home/permanent address — stored privately for accountability, never exposed in public job listings
+   * @minLength 5
+   * @maxLength 300
+   */
+  contact_address: string;
+  /**
+   * 12-digit Aadhaar number; only the last 4 digits are stored and displayed publicly. Validated with the Verhoeff checksum used by UIDAI.
+   * @minLength 12
+   * @maxLength 14
+   */
+  aadhaar_number: string;
   /** @minimum 1 */
   workers_needed?: number;
 }
